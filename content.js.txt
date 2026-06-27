@@ -1,0 +1,84 @@
+class VideoMirror {
+  constructor() {
+    this.isEnabled = false;
+    this.init();
+  }
+
+  async init() {
+    try {
+      const result = await chrome.storage.sync.get(['mirrorEnabled']);
+      this.isEnabled = result.mirrorEnabled || false;
+    } catch (e) {
+      this.isEnabled = false;
+    }
+    
+    this.applyMirrorToVideos();
+    this.observeNewVideos();
+    
+    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+      if (request.action === 'toggleMirror') {
+        this.toggleMirror();
+        sendResponse({ enabled: this.isEnabled });
+      } else if (request.action === 'getStatus') {
+        sendResponse({ enabled: this.isEnabled });
+      }
+    });
+  }
+
+  toggleMirror() {
+    this.isEnabled = !this.isEnabled;
+    chrome.storage.sync.set({ mirrorEnabled: this.isEnabled });
+    this.applyMirrorToVideos();
+    this.showNotification();
+  }
+
+  applyMirrorToVideos() {
+    const videos = document.querySelectorAll('video');
+    videos.forEach(video => {
+      if (this.isEnabled) {
+        video.style.transform = 'scaleX(-1)';
+        video.style.filter = 'brightness(1.1) contrast(1.05)';
+      } else {
+        video.style.transform = '';
+        video.style.filter = '';
+      }
+    });
+  }
+
+  observeNewVideos() {
+    const observer = new MutationObserver(() => {
+      if (this.isEnabled) {
+        setTimeout(() => this.applyMirrorToVideos(), 500);
+      }
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true
+    });
+  }
+
+  showNotification() {
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: ${this.isEnabled ? '#4CAF50' : '#f44336'};
+      color: white;
+      padding: 15px 20px;
+      border-radius: 5px;
+      font-family: Arial, sans-serif;
+      font-size: 14px;
+      z-index: 10000;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    `;
+    notification.textContent = this.isEnabled ? 'Video Mirror ON' : 'Video Mirror OFF';
+    
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+      if (notification.parentNode) {
+        notification.parentNode.removeChild(notification);
+      }
+    },

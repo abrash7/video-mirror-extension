@@ -1,0 +1,32 @@
+document.addEventListener('DOMContentLoaded', function() {
+  const toggleBtn = document.getElementById('toggleBtn');
+  const status = document.getElementById('status');
+
+  // Get current status
+  chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+    chrome.tabs.sendMessage(tabs[0].id, {action: 'getStatus'}, function(response) {
+      if (response) {
+        updateUI(response.enabled);
+      }
+    });
+  });
+
+  // Handle toggle button click
+  toggleBtn.addEventListener('click', function() {
+    chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+      chrome.tabs.sendMessage(tabs[0].id, {action: 'toggleMirror'}, function(response) {
+        if (response) {
+          updateUI(response.enabled);
+        }
+      });
+    });
+  });
+
+  function updateUI(enabled) {
+    if (enabled) {
+      toggleBtn.textContent = 'Disable Mirror';
+      toggleBtn.classList.add('active');
+      status.textContent = 'Mirror is ON ✅';
+      status.className = 'status enabled';
+    } else {
+      toggleBtn.textContent = 'Enable Mirror';
